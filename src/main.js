@@ -16,12 +16,14 @@ import { spawnWorkers, mulberry32 } from './logic/spawn.js';
 import { crewOutputPerSecond, advanceProgress } from './logic/production.js';
 import { applyTactic, tacticByKey } from './logic/tactics.js';
 import { addRage } from './logic/rage.js';
-import { evaluate } from './logic/scoring.js';
+import { evaluate, computeScore } from './logic/scoring.js';
 import { RetroPipeline } from './render/RetroPipeline.js';
 import { applyRetro, applyRetroToObject, setReducedMotionForScene } from './render/retroMaterial.js';
 import { AudioManager } from './audio/AudioManager.js';
 import { SETTINGS, saveSettings } from './logic/settings.js';
-import { applyDifficulty } from './logic/difficulty.js';
+import { getStage, nextStageId, applyStage, arcadeStage } from './logic/campaign.js';
+import { loadProgress, recordResult } from './logic/progress.js';
+import { SEED_OFFSET } from './logic/seeds.js';
 import { createEconomy, earn, tickEconomy, spend } from './logic/economy.js';
 import { Manager } from './entities/Manager.js';
 import { HireMenu } from './ui/HireMenu.js';
@@ -127,6 +129,7 @@ if (game) {
   const audio = new AudioManager();
   game.audio = audio;
   game.managers = [];
+  const SAVE = loadProgress();
 
   // Characters (workers + managers) use bright flat-shaded primitives — the downloaded glTF character
   // models rendered near-black (dark PBR + metalness, no env map) and were effectively invisible.
@@ -209,54 +212,86 @@ if (game) {
     for (const m of (game.managers || [])) removeEntity(m);
     game.managers = [];
     workers = [];
-    placed = spawnWorkers(CONFIG.seed, CONFIG.workerCount);
+    const roster = game.stage && game.stage.roster ? game.stage.roster.members : null;
+    const archetypeIds = roster ? roster.map((m) => m.archetypeId) : undefined;
+    placed = spawnWorkers(CONFIG.seed, CONFIG.workerCount, archetypeIds);
     const rng = mulberry32(CONFIG.seed + 99);
     for (const p of placed) {
       const wk = game.add(new Worker(createWorker(p.id, p.archetypeId, rng), p.x, p.z, CONFIG.exit));
+      if (roster && roster[p.id]) wk.charName = roster[p.id].name || null;
       if (game._workerModel && game._charLoader) wk.setModel(game._workerModel, game._charLoader);
       workers.push(wk);
     }
     game.workers = workers;
   }
 
-  function startGame(mode) {
-    applyDifficulty(CONFIG, mode);
-    game.difficulty = mode;
+  function startShift(stageConfig) {
+    game.stage = stageConfig;
+    game.mode = stageConfig.mode || 'story';
+    game.stageId = stageConfig.id;
+    applyStage(CONFIG, stageConfig);
+    game.difficulty = stageConfig.base; // kept for any difficulty-reading code + restart fallback
     game.status = 'playing';
     game.elapsed = 0;
     game.build = { progress: 0, floorsBuilt: 0 };
     game.combo = 0;
     game.incidents = 0;
+    game._verdictLatched = false; // ST1 latch: the verdict fires showResult exactly once per shift
     game.crewRemaining = CONFIG.workerCount;
     if (game.diorama) { game.diorama.mode = 'overseer'; game.diorama.focus = null; }
     eventToastCh.reset();
     rewardToastCh.reset();
-    if (game.fx) game.fx.reset(); // clear any in-flight FX sprites from a prior shift
+    if (game.fx) game.fx.reset();
     buildWorld();
-    game._session = (game._session || 0) + 1; // bumped each playthrough; seeds the per-session event RNG below
+    game._session = (game._session || 0) + 1;
     game.economy = createEconomy(CONFIG.economy.startFunds);
-    // Per-session reseed: each playthrough gets a distinct (but fully deterministic) event sequence.
-    // 2654435761 = Knuth's multiplicative hash; spreads consecutive session numbers into very different seeds.
-    // >>> 0 keeps it a uint32 for mulberry32. No Math.random -> e2e stays deterministic.
-    game._eventRng = mulberry32((CONFIG.seed + 777 + (game._session || 0) * 2654435761) >>> 0);
+    // Story stages get their own deterministic event stream (offset 1009); arcade keeps 777 (byte-identical).
+    const eventOffset = game.mode === 'story' ? SEED_OFFSET.stage : SEED_OFFSET.events;
+    game._eventRng = mulberry32((CONFIG.seed + eventOffset + (game._session || 0) * 2654435761) >>> 0);
     game._eventTimer = CONFIG.events.firstDelaySec;
-    // Test hook: ?eventDelay=<sec> fires the first event quickly so e2e can smoke the runtime
-    // path (toast/audio/multipliers). Production default (firstDelaySec) is unchanged.
     try {
       const ed = parseFloat(new URLSearchParams(location.search).get('eventDelay'));
       if (isFinite(ed) && ed >= 0) game._eventTimer = ed;
-    } catch (e) { /* no URL/search available — keep default */ }
-    game._eventCtx = { firstEvent: true, lastKind: null }; // first event of a session is never bad
-    game._eventState = initEventState(); // prod/boost multipliers + their countdown timers
+    } catch (e) { /* no URL/search — keep default */ }
+    game._eventCtx = { firstEvent: true, lastKind: null };
+    game._eventState = initEventState();
     applyRetroToObject(game.scene, { snap: 160, affine: false });
     menuEl.classList.add('hidden');
     hudEl.classList.remove('hidden');
     hireMenu.show();
     hireMenu.refresh();
+    // Phase A placeholder for the intro cutscene (ST7 replaces this with StoryScene).
+    if (game.mode === 'story' && stageConfig.title) showRewardToast(`🏗️ ${stageConfig.title}`);
     game.start();
   }
 
-  const menu = new Menu(game, () => startGame(game.difficulty || selectedMode));
+  function showMenu() {
+    game.status = 'menu';
+    game.stop();
+    hudEl.classList.add('hidden');
+    if (game.hireMenu) game.hireMenu.hide();
+    menuEl.classList.remove('hidden');
+  }
+
+  // Single-fire verdict handler (called from game.step behind the _verdictLatched guard).
+  function onVerdict(verdict) {
+    game.status = verdict;
+    if (game.hireMenu) game.hireMenu.hide();
+    if (game.mode === 'story') {
+      const snapshot = {
+        floorsBuilt: game.build.floorsBuilt, targetFloors: CONFIG.targetFloors, incidents: game.incidents,
+        score: computeScore({ elapsed: game.elapsed, shiftSeconds: CONFIG.shiftSeconds, floorsBuilt: game.build.floorsBuilt, targetFloors: CONFIG.targetFloors, combo: game.combo, incidents: game.incidents }),
+      };
+      const nextId = nextStageId(game.stageId);
+      recordResult(SAVE, game.stageId, verdict, 0, nextId); // stars=0 in Phase A (real stars: ST8)
+      menu.showResult(verdict, { mode: 'story', result: snapshot, hasNext: verdict === 'win' && !!nextId });
+    } else {
+      menu.showResult(verdict);
+    }
+  }
+
+  const menu = new Menu(game, () => startShift(game.stage));
+  menu.onNext = () => { const n = nextStageId(game.stageId); if (n) startShift(getStage(n)); else showMenu(); };
 
   // ---- accessibility toggles (mute / reduced-motion), persisted via SETTINGS ----
   const muteToggle = document.getElementById('mute-toggle');
@@ -393,14 +428,22 @@ if (game) {
       floorsBuilt: g.build.floorsBuilt, targetFloors: CONFIG.targetFloors,
       crewRemaining: g.crewRemaining, crewCollapseThreshold: CONFIG.crewCollapseThreshold,
     });
-    if (verdict !== 'playing') { g.status = verdict; if (g.hireMenu) g.hireMenu.hide(); menu.showResult(verdict); }
+    if (verdict !== 'playing' && !g._verdictLatched) { g._verdictLatched = true; onVerdict(verdict); }
   };
 
   startBtn.addEventListener('click', () => {
     audio.init();
-    audio.setMuted(SETTINGS.muted); // honor a persisted mute now that the master gain exists
+    audio.setMuted(SETTINGS.muted);
     audio.resume();
-    startGame(selectedMode);
+    startShift(arcadeStage(selectedMode));
+  });
+
+  const storyStartBtn = document.getElementById('story-start-btn');
+  if (storyStartBtn) storyStartBtn.addEventListener('click', () => {
+    audio.init();
+    audio.setMuted(SETTINGS.muted);
+    audio.resume();
+    startShift(getStage(SAVE.currentStageId));
   });
 
   console.log('[construction-game] ready');
