@@ -64,7 +64,7 @@ export function applyRetroToObject(root, opts) {
 
 // Best-effort live reduced-motion toggle: rewrite the snap uniform on already-compiled retro
 // materials in a scene (no recompile). Falls back gracefully if a material hasn't compiled yet —
-// its jitter takes effect at the next material rebuild (startGame -> buildWorld).
+// its jitter takes effect at the next material rebuild (startShift -> buildWorld).
 export function setReducedMotionForScene(root, reduced) {
   root.traverse((o) => {
     if (!o.isMesh) return;

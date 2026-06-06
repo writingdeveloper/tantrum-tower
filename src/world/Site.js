@@ -88,7 +88,7 @@ export class Site {
 
     // Static exterior set-dressing (S5): fills the void outside the fence so the lot doesn't float in
     // space. Built once into the persistent Site group (survives restarts; auto-retro'd by the
-    // scene-wide applyRetroToObject pass in startGame — except the skydome, which opts out).
+    // scene-wide applyRetroToObject pass in startShift — except the skydome, which opts out).
     this._buildExterior();
   }
 
