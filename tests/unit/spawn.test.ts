@@ -73,4 +73,19 @@ describe("spawnWorkers roster (story mode)", () => {
       expect(typeof w.archetypeId).toBe("string");
     }
   });
+
+  it("golden-value snapshot: spawnWorkers(7777, 4) matches byte-identical output", () => {
+    expect(spawnWorkers(7777, 4)).toEqual([
+      { id: 0, archetypeId: "dozer",   x:  2.346, z: -5.893 },
+      { id: 1, archetypeId: "hothead", x: -3.689, z: -9.22  },
+      { id: 2, archetypeId: "hothead", x: 10.24,  z: -1.799 },
+      { id: 3, archetypeId: "hothead", x:  7.584, z: -6.642 },
+    ]);
+  });
+
+  it("falls back to a rolled archetype for roster entries past the array length", () => {
+    const out = spawnWorkers(7777, 3, ["hothead"]);
+    expect(out[0].archetypeId).toBe("hothead");
+    expect(out.every((w) => typeof w.archetypeId === "string")).toBe(true); // no undefined
+  });
 });

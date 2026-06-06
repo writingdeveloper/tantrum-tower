@@ -26,7 +26,7 @@ export function spawnWorkers(seed, count, archetypeIds) {
   for (let i = 0; i < count; i++) {
     // Always consume the archetype draw so x/z stay identical whether or not a roster is supplied.
     const rolled = ARCHETYPE_LIST[Math.floor(rng() * ARCHETYPE_LIST.length)].id;
-    const archetypeId = archetypeIds ? archetypeIds[i] : rolled;
+    const archetypeId = (archetypeIds && archetypeIds[i] != null) ? archetypeIds[i] : rolled;
     const x = +((rng() * 2 - 1) * WORKER_SPAWN.halfX).toFixed(3);
     const z = +(WORKER_SPAWN.centerZ + (rng() * 2 - 1) * WORKER_SPAWN.halfZ).toFixed(3);
     out.push({ id: i, archetypeId, x, z });
