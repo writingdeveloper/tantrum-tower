@@ -58,4 +58,11 @@ describe("progress", () => {
   it("saveProgress does not throw when localStorage is unavailable", () => {
     expect(() => saveProgress(defaultSave())).not.toThrow();
   });
+  it("recordResult does not regress the cursor when replaying an earlier cleared stage", () => {
+    const s = { v: 2, currentStageId: "s3", stages: { s1: "cleared", s2: "cleared", s3: "unlocked" }, stars: { s1: 2 } };
+    recordResult(s, "s1", "win", 3, "s2");
+    expect(s.currentStageId).toBe("s3"); // cursor not pulled back to s2
+    expect(s.stages.s2).toBe("cleared"); // already-cleared next stage untouched
+    expect(s.stars.s1).toBe(3);          // best-of still recorded
+  });
 });

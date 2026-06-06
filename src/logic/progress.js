@@ -31,7 +31,7 @@ function normalizeStars(stars) {
  */
 export function migrate(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const stages = (raw.stages && typeof raw.stages === 'object') ? raw.stages : defaultSave().stages;
+  const stages = (raw.stages && typeof raw.stages === 'object') ? { ...raw.stages } : defaultSave().stages;
   const currentStageId = typeof raw.currentStageId === 'string' ? raw.currentStageId : 's1';
   if (raw.v === 2) return { v: 2, currentStageId, stages, stars: normalizeStars(raw.stars) };
   if (raw.v === 1) return { v: 2, currentStageId, stages, stars: {} }; // v1 had no stars
@@ -55,8 +55,9 @@ export function recordResult(save, stageId, verdict, stars, nextId) {
   save.stars[stageId] = Math.max(save.stars[stageId] || 0, s);
   if (verdict === 'win') {
     save.stages[stageId] = 'cleared';
-    if (nextId) {
-      if (save.stages[nextId] !== 'cleared') save.stages[nextId] = 'unlocked';
+    // Advance only forward: if nextId is already cleared the player is past it — never regress the cursor.
+    if (nextId && save.stages[nextId] !== 'cleared') {
+      save.stages[nextId] = 'unlocked';
       save.currentStageId = nextId;
     }
   }
