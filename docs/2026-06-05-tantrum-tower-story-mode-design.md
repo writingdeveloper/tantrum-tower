@@ -452,6 +452,8 @@ SCRIPTS_ACT1['s2_intro'] = { id:'s2_intro', lines:[
 
 > **단계화 핵심:** ST1–ST10이 **카메라/음성을 전혀 안 건드리고** 풀 플레이 3-스테이지 스토리(정적 박스 + 별점 + 바크)를 출시. ST11이 카메라를 격리·최강 게이트. ST12/13이 음성 dead-last·omit 가능. ST1→ST14 매 단계 green 게이트로 진행.
 
+> **Phase A (ST1–ST6) 구현 완료 (2026-06-06):** 스토리 진행 골격(`campaign.js`/`progress.js`/`seeds.js`/`startShift`) + 네임드 크루(봉구/지훈/만식/태경) + SaveV2 + `#result-next` 진행. 아케이드 byte-identical(`game.spec.ts` 0-수정), 유닛+e2e 그린. **남은 것:** 3 스테이지 밸런스 체감(특히 S2가 윽박→폭동으로 달래기 전향을 강제하는지)은 사람 플레이테스트로 확정 권장. 다음: Phase B (ST7–ST10 dialogue·StoryScene·별점·바크).
+
 ---
 
 ## 15. 비범위 (YAGNI for Act 2)
