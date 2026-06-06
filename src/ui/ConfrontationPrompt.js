@@ -25,7 +25,7 @@ export class ConfrontationPrompt {
     this.current = w;
     if (!w) { this.el.classList.add('hidden'); return; }
     this.el.classList.remove('hidden');
-    this.nameEl.textContent = getArchetype(w.logic.archetypeId).label;
+    this.nameEl.textContent = w.charName ?? getArchetype(w.logic.archetypeId).label;
     this.fill.style.width = `${(w.logic.rage / CONFIG.rage.max) * 100}%`;
   }
 }
