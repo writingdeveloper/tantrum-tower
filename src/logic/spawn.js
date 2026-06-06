@@ -20,11 +20,13 @@ const PROP_KINDS = ['barrel', 'crate', 'cone', 'pipe', 'scaffold'];
 // the 44×44 lot (which made them tiny, off-focus, and impossible to soothe).
 const WORKER_SPAWN = { halfX: 11, centerZ: -6, halfZ: 7 };
 
-export function spawnWorkers(seed, count) {
+export function spawnWorkers(seed, count, archetypeIds) {
   const rng = mulberry32(seed);
   const out = [];
   for (let i = 0; i < count; i++) {
-    const archetypeId = ARCHETYPE_LIST[Math.floor(rng() * ARCHETYPE_LIST.length)].id;
+    // Always consume the archetype draw so x/z stay identical whether or not a roster is supplied.
+    const rolled = ARCHETYPE_LIST[Math.floor(rng() * ARCHETYPE_LIST.length)].id;
+    const archetypeId = archetypeIds ? archetypeIds[i] : rolled;
     const x = +((rng() * 2 - 1) * WORKER_SPAWN.halfX).toFixed(3);
     const z = +(WORKER_SPAWN.centerZ + (rng() * 2 - 1) * WORKER_SPAWN.halfZ).toFixed(3);
     out.push({ id: i, archetypeId, x, z });

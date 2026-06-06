@@ -48,3 +48,29 @@ describe("spawn", () => {
     }
   });
 });
+
+describe("spawnWorkers roster (story mode)", () => {
+  it("supplied archetypeIds override rolled values in order", () => {
+    const roster = ["hothead", "dozer", "chatter"] as string[];
+    const out = spawnWorkers(7777, 3, roster);
+    expect(out.map((w) => w.archetypeId)).toEqual(roster);
+  });
+
+  it("positions are identical whether or not archetypeIds is supplied", () => {
+    const noRoster = spawnWorkers(7777, 4);
+    const withRoster = spawnWorkers(7777, 4, ["dozer", "dozer", "dozer", "phone"]);
+    for (let i = 0; i < 4; i++) {
+      expect(withRoster[i].x).toBe(noRoster[i].x);
+      expect(withRoster[i].z).toBe(noRoster[i].z);
+    }
+  });
+
+  it("without archetypeIds output is unchanged and deterministic, every archetypeId is a string", () => {
+    const r1 = spawnWorkers(7777, 5);
+    const r2 = spawnWorkers(7777, 5);
+    expect(r1).toEqual(r2);
+    for (const w of r1) {
+      expect(typeof w.archetypeId).toBe("string");
+    }
+  });
+});
