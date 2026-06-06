@@ -1,0 +1,22 @@
+{
+  "name": "tantrum-tower",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tantrum Tower (호통 반장) — a comedic PS2-retro construction-management game. Build-free Three.js (importmap CDN, no bundler).",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/static-server.mjs 3000",
+    "serve": "node scripts/static-server.mjs 3099",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "type-check": "tsc --noEmit",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@types/node": "^20",
+    "jsdom": "^28.0.0",
+    "typescript": "^5",
+    "vitest": "^4.0.18"
+  }
+}
