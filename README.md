@@ -8,6 +8,8 @@ the nagging and watch your tower rise.
 Extracted from the [Mini-Games portfolio](https://github.com/writingdeveloper/Mini-Games) into its own
 repo (2026-06-05).
 
+> **🔗 Live:** https://tantrum-tower.writingdeveloper.blog
+
 ## Run it
 
 Build-free — no bundler. The game is plain ES modules with Three.js loaded from a CDN importmap.
